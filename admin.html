@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — GetFameMap Private</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>body { font-family: 'Inter', sans-serif; }</style>
+</head>
+<body class="bg-slate-100 min-h-screen">
+  <div class="max-w-4xl mx-auto px-4 py-10">
+    <div class="flex items-center justify-between mb-8">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">GetFameMap Admin</h1>
+        <p class="text-slate-500 text-sm">Private — only you</p>
+      </div>
+      <a href="index.html" class="text-sm text-slate-500 hover:text-slate-800">← Home</a>
+    </div>
+
+    <!-- Login gate (simple password) -->
+    <div id="login-gate" class="bg-white rounded-2xl p-8 shadow-sm border border-slate-200 max-w-sm mx-auto">
+      <h2 class="font-semibold text-lg mb-4">Enter password</h2>
+      <input id="pw" type="password" placeholder="Password" class="w-full border border-slate-200 rounded-xl px-4 py-3 mb-4 outline-none focus:ring-2 focus:ring-slate-900" />
+      <button id="login-btn" class="w-full bg-slate-900 text-white font-semibold py-3 rounded-xl">Unlock</button>
+      <p class="text-xs text-slate-400 mt-3 text-center">Default: <code>famemap2026</code> (change it in the code)</p>
+    </div>
+
+    <!-- Dashboard (hidden until login) -->
+    <div id="dashboard" class="hidden space-y-8">
+      <!-- Create / manage business -->
+      <section class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+        <h2 class="font-semibold text-lg mb-4">Your Businesses</h2>
+        <div id="biz-list" class="space-y-3 mb-6"></div>
+
+        <div class="border-t border-slate-100 pt-5">
+          <h3 class="font-medium text-sm text-slate-700 mb-3">Add new business</h3>
+          <div class="grid sm:grid-cols-2 gap-3 mb-3">
+            <input id="new-id" type="text" placeholder="ID (e.g. twinsister)" class="border border-slate-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900" />
+            <input id="new-name" type="text" placeholder="Display name" class="border border-slate-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900" />
+            <input id="new-google" type="url" placeholder="Google Review URL" class="border border-slate-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900 sm:col-span-2" />
+          </div>
+          <button id="add-biz" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm px-5 py-2.5 rounded-xl">Add Business</button>
+        </div>
+      </section>
+
+      <!-- QR Generator -->
+      <section class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+        <h2 class="font-semibold text-lg mb-2">QR Code Generator</h2>
+        <p class="text-slate-500 text-sm mb-4">Select a business, then generate a big printable QR.</p>
+        <select id="qr-biz" class="border border-slate-200 rounded-xl px-4 py-2.5 text-sm mb-4 w-full max-w-xs outline-none"></select>
+        <div class="flex flex-wrap gap-3 mb-6">
+          <button id="gen-qr" class="bg-slate-900 text-white font-medium text-sm px-5 py-2.5 rounded-xl">Generate QR</button>
+          <button id="print-qr" class="border border-slate-300 text-slate-700 font-medium text-sm px-5 py-2.5 rounded-xl hidden">Print / Save as PDF</button>
+        </div>
+        <div id="qr-result" class="hidden text-center">
+          <div id="qr-code" class="inline-block p-4 bg-white border border-slate-200 rounded-xl mb-3"></div>
+          <p id="qr-url" class="text-xs text-slate-500 break-all max-w-md mx-auto"></p>
+        </div>
+      </section>
+
+      <!-- Private feedback inbox -->
+      <section class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+        <h2 class="font-semibold text-lg mb-4">Private Feedback Inbox</h2>
+        <select id="feedback-biz" class="border border-slate-200 rounded-xl px-4 py-2.5 text-sm mb-4 w-full max-w-xs outline-none"></select>
+        <div id="feedback-list" class="space-y-3"></div>
+        <p id="no-feedback" class="text-slate-400 text-sm hidden">No private feedback yet for this business.</p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <script>
+    // Simple password (change this!)
+    const ADMIN_PASSWORD = "famemap2026";
+
+    // Load businesses from localStorage
+    function getBusinesses() {
+      return JSON.parse(localStorage.getItem("famemap_businesses") || JSON.stringify({
+        twinsister: {
+          name: "Twin Sister Hotel & Suite",
+          googleReviewUrl: "https://search.google.com/local/writereview?placeid=REPLACE_WITH_REAL_PLACE_ID"
+        },
+        demo: {
+          name: "Demo Business",
+          googleReviewUrl: "https://g.page/r/example"
+        }
+      }));
+    }
+    function saveBusinesses(data) {
+      localStorage.setItem("famemap_businesses", JSON.stringify(data));
+    }
+
+    // Login
+    document.getElementById("login-btn").addEventListener("click", () => {
+      if (document.getElementById("pw").value === ADMIN_PASSWORD) {
+        document.getElementById("login-gate").classList.add("hidden");
+        document.getElementById("dashboard").classList.remove("hidden");
+        render();
+      } else {
+        alert("Wrong password");
+      }
+    });
+    document.getElementById("pw").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("login-btn").click();
+    });
+
+    function render() {
+      const businesses = getBusinesses();
+      const list = document.getElementById("biz-list");
+      const qrSelect = document.getElementById("qr-biz");
+      const fbSelect = document.getElementById("feedback-biz");
+
+      list.innerHTML = "";
+      qrSelect.innerHTML = "";
+      fbSelect.innerHTML = "";
+
+      Object.entries(businesses).forEach(([id, b]) => {
+        list.innerHTML += `
+          <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl">
+            <div>
+              <div class="font-medium">${b.name}</div>
+              <div class="text-xs text-slate-500">ID: ${id}</div>
+            </div>
+            <a href="scan.html?b=${id}" target="_blank" class="text-sm text-emerald-600 font-medium">Open scan page →</a>
+          </div>`;
+        qrSelect.innerHTML += `<option value="${id}">${b.name}</option>`;
+        fbSelect.innerHTML += `<option value="${id}">${b.name}</option>`;
+      });
+
+      loadFeedback();
+    }
+
+    document.getElementById("add-biz").addEventListener("click", () => {
+      const id = document.getElementById("new-id").value.trim().toLowerCase().replace(/\s+/g, "");
+      const name = document.getElementById("new-name").value.trim();
+      const google = document.getElementById("new-google").value.trim();
+      if (!id || !name) return alert("ID and name required");
+      const businesses = getBusinesses();
+      businesses[id] = { name, googleReviewUrl: google || "#" };
+      saveBusinesses(businesses);
+      document.getElementById("new-id").value = "";
+      document.getElementById("new-name").value = "";
+      document.getElementById("new-google").value = "";
+      render();
+    });
+
+    // QR generation
+    document.getElementById("gen-qr").addEventListener("click", () => {
+      const id = document.getElementById("qr-biz").value;
+      // Use current origin so it works when hosted
+      const base = window.location.origin + window.location.pathname.replace("admin.html", "");
+      const url = base + "scan.html?b=" + id;
+      document.getElementById("qr-url").textContent = url;
+      document.getElementById("qr-result").classList.remove("hidden");
+      document.getElementById("print-qr").classList.remove("hidden");
+
+      const container = document.getElementById("qr-code");
+      container.innerHTML = "";
+      QRCode.toCanvas(url, { width: 280, margin: 2 }, (err, canvas) => {
+        if (err) console.error(err);
+        else container.appendChild(canvas);
+      });
+    });
+
+    document.getElementById("print-qr").addEventListener("click", () => {
+      window.print();
+    });
+
+    // Feedback inbox
+    document.getElementById("feedback-biz").addEventListener("change", loadFeedback);
+    function loadFeedback() {
+      const id = document.getElementById("feedback-biz").value;
+      const key = "famemap_feedback_" + id;
+      const items = JSON.parse(localStorage.getItem(key) || "[]");
+      const list = document.getElementById("feedback-list");
+      const empty = document.getElementById("no-feedback");
+
+      if (!items.length) {
+        list.innerHTML = "";
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+      list.innerHTML = items.map(f => `
+        <div class="p-4 bg-red-50 border border-red-100 rounded-xl">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-medium text-red-800">${f.rating}/5 stars</span>
+            <span class="text-xs text-slate-500">${new Date(f.time).toLocaleString()}</span>
+          </div>
+          <p class="text-slate-800 text-sm mb-2">${f.text}</p>
+          <p class="text-xs text-slate-500">Contact: ${f.contact || "—"}</p>
+        </div>
+      `).join("");
+    }
+  </script>
+</body>
+</html>
